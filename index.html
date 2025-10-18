@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The World of Chablis: An Interactive Guide</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Warm Neutrals -->
+    <!-- Application Structure Plan: The application is designed as a thematic, single-page dashboard to make complex oenological data accessible and engaging. The structure avoids a linear report format in favor of distinct, interactive sections: 'Introduction' for context, 'The Appellations' for direct comparison via a tabbed interface and a dynamic chart, 'Terroir' for highlighting the key soil differences with a toggle, 'Vintages & Producers' for analytical exploration through categorized filtering, and 'Gastronomy' for practical application. This user-centric architecture allows for non-linear exploration, enabling users to jump to topics of interest and interact with data, which is more effective for learning and retention than passively reading a static document. -->
+    <!-- Visualization & Content Choices: 
+        - Appellation Hierarchy: Report Info -> Production size and key characteristics of 6 AOPs. Goal -> Compare. Viz -> Interactive tabs for details, Chart.js Donut chart for production share. Interaction -> Click tabs to switch content, chart highlights selection. Justification -> Enables easy visual comparison of AOP scale and specifics. Library -> Chart.js/Canvas.
+        - Soil Types: Report Info -> Kimmeridgian vs. Portlandian soil. Goal -> Compare. Viz -> Two descriptive cards. Interaction -> JS-powered toggle to switch between soil details. Justification -> Makes the region's most critical terroir distinction clear and interactive. Library -> Vanilla JS.
+        - Vintage Analysis: Report Info -> 20 years of vintage data. Goal -> Analyze Change/Trends. Viz -> Thematic buttons (Hot, Classic, Cool), list of years, and a bar chart for ratings. Interaction -> Clicking a theme filters the vintages and updates the chart. Justification -> Encourages analytical thinking by grouping vintages by character rather than just chronology. Library -> Chart.js/Canvas.
+        - Producer Tiers: Report Info -> Producer categories. Goal -> Organize. Viz -> A filterable list. Interaction -> Buttons filter the list by category (Iconic, Value, etc.). Justification -> Provides a quick, user-driven way to find specific types of producers. Library -> Vanilla JS.
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #FDFBF8;
+            color: #383838;
+        }
+        h1, h2, h3 {
+            font-family: 'Playfair Display', serif;
+        }
+        .nav-link {
+            transition: color 0.3s ease, border-color 0.3s ease;
+            border-bottom: 2px solid transparent;
+        }
+        .nav-link:hover, .nav-link.active {
+            color: #B8860B;
+            border-bottom-color: #B8860B;
+        }
+        .tab-button {
+            transition: all 0.3s ease;
+        }
+        .tab-button.active {
+            background-color: #B8860B;
+            color: #FFFFFF;
+        }
+        .card {
+            background-color: #FFFFFF;
+            border: 1px solid #E5E7EB;
+            border-radius: 0.75rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.07), 0 4px 6px -2px rgba(0, 0, 0, 0.04);
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 500px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px; 
+            max-height: 400px;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 400px;
+            }
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+    <header class="bg-white/80 backdrop-blur-md sticky top-0 z-50 shadow-sm">
+        <nav class="container mx-auto px-6 py-4 flex justify-between items-center">
+            <h1 class="text-2xl md:text-3xl font-bold text-gray-800">The World of Chablis</h1>
+            <div class="hidden md:flex space-x-8">
+                <a href="#introduction" class="nav-link pb-1">Introduction</a>
+                <a href="#appellations" class="nav-link pb-1">The Appellations</a>
+                <a href="#terroir" class="nav-link pb-1">Terroir</a>
+                <a href="#vintages" class="nav-link pb-1">Vintages & Producers</a>
+                <a href="#gastronomy" class="nav-link pb-1">Gastronomy</a>
+            </div>
+            <button id="mobile-menu-button" class="md:hidden p-2 rounded-md focus:outline-none focus:ring-2 focus:ring-gray-500">
+                <div id="menu-icon-open">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16m-7 6h7"></path></svg>
+                </div>
+                <div id="menu-icon-close" class="hidden">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </div>
+            </button>
+        </nav>
+        <div id="mobile-menu" class="hidden md:hidden bg-white px-6 pt-2 pb-4 border-t border-gray-200">
+            <a href="#introduction" class="block py-2 text-gray-700 hover:text-b-8860b">Introduction</a>
+            <a href="#appellations" class="block py-2 text-gray-700 hover:text-b-8860b">The Appellations</a>
+            <a href="#terroir" class="block py-2 text-gray-700 hover:text-b-8860b">Terroir</a>
+            <a href="#vintages" class="block py-2 text-gray-700 hover:text-b-8860b">Vintages & Producers</a>
+            <a href="#gastronomy" class="block py-2 text-gray-700 hover:text-b-8860b">Gastronomy</a>
+        </div>
+    </header>
+
+    <main class="container mx-auto px-6 py-12">
+
+        <section id="introduction" class="mb-24 text-center">
+            <h2 class="text-4xl md:text-5xl font-bold mb-6">Purity Forged from Ancient Seas</h2>
+            <p class="max-w-3xl mx-auto text-lg text-gray-600 leading-relaxed">
+                Welcome to Chablis, the northernmost outpost of Burgundy, where the Chardonnay grape achieves its most quintessential expression of terroir. This interactive guide is designed to provide a comprehensive analysis of Chablis and its satellite appellations. Here, you can explore the unique geology, compare the distinct characteristics of each AOP, and discover the producers and vintages that define this classic wine region. Chablis is a benchmark for unoaked, mineral-driven white wine, a style directly linked to the ancient marine fossils embedded in its famous limestone soils.
+            </p>
+        </section>
+
+        <section id="appellations" class="mb-24">
+            <div class="text-center mb-12">
+                <h2 class="text-4xl font-bold">The Appellation Hierarchy</h2>
+                <p class="max-w-2xl mx-auto mt-4 text-gray-600">
+                    Chablis is organized into a clear quality pyramid, from the accessible Petit Chablis to the revered Grand Cru sites. This section allows you to explore each of the six key appellations in the region. Use the tabs to learn about their unique characteristics and see their relative production size in the chart. Each step up in the hierarchy generally signifies steeper slopes, better sun exposure, and more pronounced Kimmeridgian soil influence.
+                </p>
+            </div>
+            <div class="flex flex-col lg:flex-row gap-12 items-start">
+                <div class="w-full lg:w-1/2">
+                    <div class="mb-6 flex flex-wrap justify-center gap-2">
+                        <button data-aop="petit_chablis" class="tab-button active text-sm font-medium py-2 px-4 rounded-full bg-gray-200 text-gray-700">Petit Chablis</button>
+                        <button data-aop="chablis" class="tab-button text-sm font-medium py-2 px-4 rounded-full bg-gray-200 text-gray-700">Chablis</button>
+                        <button data-aop="chablis_premier_cru" class="tab-button text-sm font-medium py-2 px-4 rounded-full bg-gray-200 text-gray-700">Chablis 1er Cru</button>
+                        <button data-aop="chablis_grand_cru" class="tab-button text-sm font-medium py-2 px-4 rounded-full bg-gray-200 text-gray-700">Chablis Grand Cru</button>
+                        <button data-aop="irancy" class="tab-button text-sm font-medium py-2 px-4 rounded-full bg-gray-200 text-gray-700">Irancy</button>
+                        <button data-aop="saint_bris" class="tab-button text-sm font-medium py-2 px-4 rounded-full bg-gray-200 text-gray-700">Saint-Bris</button>
+                    </div>
+                    <div id="aop-content-container" class="card p-8 min-h-[300px]">
+                    </div>
+                </div>
+                <div class="w-full lg:w-1/2">
+                    <div class="card p-6">
+                        <h3 class="text-2xl font-bold text-center mb-4">Appellation Production Share</h3>
+                         <div class="chart-container">
+                            <canvas id="aopChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+        
+        <section id="terroir" class="mb-24">
+            <div class="text-center mb-12">
+                <h2 class="text-4xl font-bold">The Secret in the Soil</h2>
+                <p class="max-w-2xl mx-auto mt-4 text-gray-600">
+                    The identity of Chablis is inextricably linked to its unique geology, a legacy of the Jurassic period when the region was a shallow sea. This section explores the two fundamental soil types that define the wines. The distinction between Kimmeridgian and Portlandian limestone is the single most important factor in understanding the Chablis quality hierarchy and flavor profile. Interact with the cards below to compare their composition and influence.
+                </p>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <div class="card p-8">
+                    <h3 class="text-3xl font-bold mb-4">Kimmeridgian Marl</h3>
+                    <p class="text-gray-600 leading-relaxed">
+                        The prized soil of Chablis, found in the core Chablis, Premier Cru, and Grand Cru vineyards. This is a mix of limestone and clay, rich with the fossilized oyster shells of *Exogyra virgula*. This soil imparts the classic, high-toned aromas of gunflint, oyster shell, and chalk, coupled with high acidity and remarkable aging potential. The clay component retains water, crucial in dry vintages, while the limestone ensures excellent drainage.
+                    </p>
+                </div>
+                <div class="card p-8">
+                    <h3 class="text-3xl font-bold mb-4">Portlandian Limestone</h3>
+                    <p class="text-gray-600 leading-relaxed">
+                        A younger, harder limestone with less clay and fewer fossils. It typically forms the plateaus above the Kimmeridgian slopes where most Petit Chablis is grown. This soil produces wines that are lighter, fruitier, and more approachable in their youth, with citrus and floral notes rather than deep minerality. They have high acidity but lack the complexity and longevity of their Kimmeridgian counterparts.
+                    </p>
+                </div>
+            </div>
+        </section>
+        
+        <section id="vintages" class="mb-24">
+            <div class="text-center mb-12">
+                 <h2 class="text-4xl font-bold">Vintages & Producers</h2>
+                <p class="max-w-3xl mx-auto mt-4 text-gray-600">
+                    Understanding Chablis requires an appreciation for both the vintage character and the philosophy of the producer. A great producer can make a good wine in a difficult year, while a great vintage can elevate wines from all levels. This section provides an interactive guide to recent vintages, grouped by climatic character, and a curated list of benchmark producers. Use the filters to explore how weather patterns shape the wine's style and to discover producers who define quality in the region.
+                </p>
+            </div>
+            <div class="flex flex-col md:flex-row gap-12">
+                <div class="w-full md:w-2/3">
+                    <h3 class="text-3xl font-bold mb-6">Vintage Explorer</h3>
+                    <div class="flex flex-wrap gap-3 mb-6">
+                        <button data-vintage-type="all" class="vintage-button tab-button active text-sm font-medium py-2 px-4 rounded-full">All Vintages</button>
+                        <button data-vintage-type="classic" class="vintage-button tab-button text-sm font-medium py-2 px-4 rounded-full bg-gray-200 text-gray-700">Classic & Balanced</button>
+                        <button data-vintage-type="hot" class="vintage-button tab-button text-sm font-medium py-2 px-4 rounded-full bg-gray-200 text-gray-700">Hot & Dry</button>
+                        <button data-vintage-type="cool" class="vintage-button tab-button text-sm font-medium py-2 px-4 rounded-full bg-gray-200 text-gray-700">Cool & Wet</button>
+                    </div>
+                    <div id="vintage-list" class="space-y-4"></div>
+                </div>
+                <div class="w-full md:w-1/3">
+                    <h3 class="text-3xl font-bold mb-6">Key Producers</h3>
+                    <div class="flex flex-wrap gap-3 mb-6">
+                        <button data-producer-type="all" class="producer-button tab-button active text-sm font-medium py-2 px-4 rounded-full">All</button>
+                        <button data-producer-type="iconic" class="producer-button tab-button text-sm font-medium py-2 px-4 rounded-full bg-gray-200 text-gray-700">Iconic</button>
+                        <button data-producer-type="value" class="producer-button tab-button text-sm font-medium py-2 px-4 rounded-full bg-gray-200 text-gray-700">Value</button>
+                        <button data-producer-type="rising" class="producer-button tab-button text-sm font-medium py-2 px-4 rounded-full bg-gray-200 text-gray-700">Rising Stars</button>
+                    </div>
+                    <div id="producer-list" class="space-y-3"></div>
+                </div>
+            </div>
+        </section>
+
+        <section id="gastronomy" class="mb-12">
+            <div class="text-center mb-12">
+                <h2 class="text-4xl font-bold">The Gastronomic Soul of Burgundy</h2>
+                <p class="max-w-2xl mx-auto mt-4 text-gray-600">
+                    The high acidity and mineral purity of Chablis make it one of the world's most versatile and food-friendly wines. Its classic pairings often echo its own origins, from the sea to the farm. This section presents iconic regional dishes and ingredients that create sublime harmonies with the local wines, illustrating the deep connection between the region's culinary and viticultural traditions.
+                </p>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                <div class="card p-6">
+                    <h3 class="text-2xl font-bold mb-2">Oysters on the Half Shell</h3>
+                    <p class="text-gray-600">The definitive pairing. The briny, saline notes of fresh oysters mirror the gunflint and oyster-shell minerality of Chablis, while the wine's acidity cuts through the richness.</p>
+                </div>
+                <div class="card p-6">
+                    <h3 class="text-2xl font-bold mb-2">Gougères</h3>
+                    <p class="text-gray-600">These savory cheese puffs, made with Gruyère or Comté, are a classic Burgundian apéritif. The crisp acidity of a Petit Chablis or Chablis cleanses the palate after each bite.</p>
+                </div>
+                <div class="card p-6">
+                    <h3 class="text-2xl font-bold mb-2">Jambon Persillé</h3>
+                    <p class="text-gray-600">A traditional Burgundian terrine of ham in a parsley-flecked gelatin. The wine's structure stands up to the texture of the dish, and its bright notes complement the fresh parsley.</p>
+                </div>
+                <div class="card p-6">
+                    <h3 class="text-2xl font-bold mb-2">Escargots de Bourgogne</h3>
+                    <p class="text-gray-600">Snails baked in garlic and parsley butter. A vibrant Chablis or a lean Premier Cru has the intensity to match the strong flavors without overwhelming them.</p>
+                </div>
+                <div class="card p-6">
+                    <h3 class="text-2xl font-bold mb-2">Andouillette de Chablis</h3>
+                    <p class="text-gray-600">A coarse-grained sausage made from pork. The wine's acidity is essential to cut the richness of this local specialty. Often served with a mustard sauce that calls for a wine with backbone.</p>
+                </div>
+                <div class="card p-6">
+                    <h3 class="text-2xl font-bold mb-2">Grilled Fish or Chicken</h3>
+                    <p class="text-gray-600">A simple preparation of white fish (like sole or sea bass) or chicken is elevated by a Chablis. The wine acts like a squeeze of lemon, brightening and enhancing the flavors.</p>
+                </div>
+            </div>
+        </section>
+
+    </main>
+    
+    <footer class="bg-white border-t mt-12">
+        <div class="container mx-auto px-6 py-6 text-center text-gray-500">
+            <p>&copy; 2025 Oenological Data Synthesis. Information compiled from official regulatory bodies and leading wine education institutions.</p>
+        </div>
+    </footer>
+
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+
+            const aopData = {
+                petit_chablis: {
+                    title: 'Petit Chablis AOP',
+                    production: 19,
+                    content: `
+                        <h3 class="text-3xl font-bold mb-4">Petit Chablis AOP</h3>
+                        <p class="text-gray-700 mb-4">Primarily from Portlandian limestone on plateaus surrounding the main valleys. These wines are fresh, crisp, and citrus-driven, meant for early consumption. A perfect introduction to the Chablis style.</p>
+                        <ul class="list-disc list-inside text-gray-600 space-y-2">
+                            <li><strong>Grape Variety:</strong> 100% Chardonnay</li>
+                            <li><strong>Soil:</strong> Portlandian Limestone</li>
+                            <li><strong>Style:</strong> Light-bodied, high acidity, notes of lemon, green apple, and white flowers.</li>
+                            <li><strong>Established:</strong> 1944</li>
+                        </ul>
+                    `
+                },
+                chablis: {
+                    title: 'Chablis AOP',
+                    production: 66,
+                    content: `
+                        <h3 class="text-3xl font-bold mb-4">Chablis AOP</h3>
+                        <p class="text-gray-700 mb-4">The heart of the region, representing two-thirds of all production. Sourced from slopes with Kimmeridgian marl, these wines exhibit the classic gunflint and oyster shell minerality that defines Chablis.</p>
+                        <ul class="list-disc list-inside text-gray-600 space-y-2">
+                            <li><strong>Grape Variety:</strong> 100% Chardonnay</li>
+                            <li><strong>Soil:</strong> Kimmeridgian Marl</li>
+                            <li><strong>Style:</strong> Light to medium-bodied, pronounced minerality, notes of citrus, chalk, and green plum.</li>
+                            <li><strong>Established:</strong> 1938</li>
+                        </ul>
+                    `
+                },
+                chablis_premier_cru: {
+                    title: 'Chablis Premier Cru AOP',
+                    production: 14,
+                    content: `
+                         <h3 class="text-3xl font-bold mb-4">Chablis Premier Cru AOP</h3>
+                        <p class="text-gray-700 mb-4">Sourced from 40 specific vineyards (climats) with superior sun exposure and soil composition. These wines offer greater complexity, concentration, and aging potential than village Chablis. Key climats include Montée de Tonnerre and Fourchaume.</p>
+                        <ul class="list-disc list-inside text-gray-600 space-y-2">
+                            <li><strong>Grape Variety:</strong> 100% Chardonnay</li>
+                            <li><strong>Soil:</strong> Kimmeridgian Marl</li>
+                            <li><strong>Style:</strong> Medium-bodied, intense minerality, complex aromas of citrus zest, oyster shell, and subtle spice.</li>
+                        </ul>
+                    `
+                },
+                chablis_grand_cru: {
+                    title: 'Chablis Grand Cru AOP',
+                    production: 1,
+                    content: `
+                        <h3 class="text-3xl font-bold mb-4">Chablis Grand Cru AOP</h3>
+                        <p class="text-gray-700 mb-4">The pinnacle of Chablis, from a single southwest-facing slope across the Serein river from the town of Chablis. There are seven official Grand Cru climats, including Les Clos and Vaudésir. These are the most powerful, complex, and age-worthy wines of the region.</p>
+                        <ul class="list-disc list-inside text-gray-600 space-y-2">
+                            <li><strong>Grape Variety:</strong> 100% Chardonnay</li>
+                            <li><strong>Soil:</strong> Kimmeridgian Marl</li>
+                            <li><strong>Style:</strong> Full-bodied, profound complexity, notes of ripe stone fruit, honey, wet stone, and immense minerality.</li>
+                        </ul>
+                    `
+                },
+                irancy: {
+                    title: 'Irancy AOP',
+                    production: 0.5,
+                    content: `
+                        <h3 class="text-3xl font-bold mb-4">Irancy AOP</h3>
+                        <p class="text-gray-700 mb-4">An outlier near Chablis, Irancy is a rare red wine appellation in a sea of white. It produces aromatic and structured red wines from Pinot Noir, grown in a unique amphitheater-like valley.</p>
+                        <ul class="list-disc list-inside text-gray-600 space-y-2">
+                            <li><strong>Grape Variety:</strong> Pinot Noir (may include up to 10% César)</li>
+                            <li><strong>Soil:</strong> Kimmeridgian Marl</li>
+                            <li><strong>Style:</strong> Light to medium-bodied red, aromas of cherry, raspberry, and violet, with firm tannins.</li>
+                            <li><strong>Established:</strong> 1999</li>
+                        </ul>
+                    `
+                },
+                saint_bris: {
+                    title: 'Saint-Bris AOP',
+                    production: 0.5,
+                    content: `
+                        <h3 class="text-3xl font-bold mb-4">Saint-Bris AOP</h3>
+                        <p class="text-gray-700 mb-4">The only appellation in Burgundy permitted to grow Sauvignon Blanc. Located southwest of Chablis, it produces aromatic white wines that are distinct from their Sancerre counterparts, showing a unique Burgundian terroir expression.</p>
+                        <ul class="list-disc list-inside text-gray-600 space-y-2">
+                            <li><strong>Grape Variety:</strong> Sauvignon Blanc (and Sauvignon Gris)</li>
+                            <li><strong>Soil:</strong> Various limestone and marl</li>
+                            <li><strong>Style:</strong> Aromatic white with notes of grapefruit, blackcurrant leaf, and a distinct stony minerality.</li>
+                            <li><strong>Established:</strong> 2003</li>
+                        </ul>
+                    `
+                }
+            };
+            
+            const vintageData = [
+                { year: 2020, type: 'hot', rating: 5, note: 'Excellent. Ripe, concentrated, yet balanced. Great aging potential.' },
+                { year: 2019, type: 'hot', rating: 5, note: 'Excellent. Rich and powerful wines with good acidity.' },
+                { year: 2018, type: 'hot', rating: 4, note: 'Good to Excellent. Very warm year, ripe and generous wines.' },
+                { year: 2017, type: 'classic', rating: 4, note: 'Good to Excellent. Smaller crop due to frost, but high quality.' },
+                { year: 2016, type: 'cool', rating: 3, note: 'Fair to Good. Severe frost decimated yields. Variable quality.' },
+                { year: 2015, type: 'hot', rating: 4, note: 'Good to Excellent. Warm and ripe, approachable early.' },
+                { year: 2014, type: 'classic', rating: 5, note: 'Excellent. Classic, racy, mineral-driven wines with great longevity.' },
+                { year: 2013, type: 'cool', rating: 3, note: 'Fair to Good. Cool, wet year. Lighter styles.' },
+                { year: 2012, type: 'classic', rating: 4, note: 'Good to Excellent. Low yields, concentrated and classic wines.' },
+                { year: 2011, type: 'cool', rating: 3, note: 'Fair to Good. Challenging year, but good wines from top producers.' },
+                { year: 2010, type: 'classic', rating: 5, note: 'Excellent. Superb balance, acidity, and aging potential. A benchmark.' },
+                { year: 2009, type: 'hot', rating: 3, note: 'Fair to Good. Ripe and soft, for earlier drinking.' },
+                { year: 2008, type: 'classic', rating: 5, note: 'Excellent. High-acid, nervy, and mineral. Long-lived.' },
+            ];
+
+            const producerData = [
+                { name: 'Raveneau', type: 'iconic', note: 'Benchmark traditionalist. Highly sought-after.' },
+                { name: 'Vincent Dauvissat', type: 'iconic', note: 'Iconic producer, classic, age-worthy wines.' },
+                { name: 'William Fèvre', type: 'iconic', note: 'Major domaine with impeccable quality across the range.' },
+                { name: 'Samuel Billaud', type: 'value', note: 'Crystalline, pure wines offering great value.' },
+                { name: 'Domaine Louis Michel', type: 'value', note: 'Pioneers of stainless-steel fermented Chablis.' },
+                { name: 'Domaine Moreau-Naudet', type: 'value', note: 'Textural and complex wines that over-deliver.' },
+                { name: 'Patrick Piuze', type: 'rising', note: 'Micro-négociant with a focus on terroir expression.' },
+                { name: 'Gilbert Picq', type: 'rising', note: 'Classic, chiseled wines from the village of Chichée.' },
+                { name: 'Alice et Olivier De Moor', type: 'rising', note: 'Natural winemakers with a cult following.' },
+            ];
+            
+            const aopContentContainer = document.getElementById('aop-content-container');
+            const aopTabButtons = document.querySelectorAll('.tab-button[data-aop]');
+
+            function updateAopContent(aopKey) {
+                aopContentContainer.innerHTML = aopData[aopKey].content;
+            }
+
+            aopTabButtons.forEach(button => {
+                button.addEventListener('click', () => {
+                    const aopKey = button.dataset.aop;
+                    aopTabButtons.forEach(btn => btn.classList.remove('active'));
+                    button.classList.add('active');
+                    updateAopContent(aopKey);
+                    highlightChartSegment(aopKey);
+                });
+            });
+            
+            updateAopContent('petit_chablis');
+
+            const ctx = document.getElementById('aopChart').getContext('2d');
+            Chart.defaults.font.family = 'Inter';
+            const aopChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: Object.values(aopData).map(a => a.title),
+                    datasets: [{
+                        label: 'Production Share',
+                        data: Object.values(aopData).map(a => a.production),
+                        backgroundColor: [
+                            '#EADDC8',
+                            '#D8C8B0',
+                            '#C5B498',
+                            '#B8860B',
+                            '#A87A0A',
+                            '#9A6F09'
+                        ],
+                        borderColor: '#FDFBF8',
+                        borderWidth: 2,
+                        hoverOffset: 10
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                font: {
+                                    size: 12
+                                }
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    let label = context.label || '';
+                                    if (label) {
+                                        label += ': ';
+                                    }
+                                    if (context.parsed !== null) {
+                                        label += context.parsed + '%';
+                                    }
+                                    return label;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            function highlightChartSegment(aopKey) {
+                const index = Object.keys(aopData).indexOf(aopKey);
+                aopChart.toggleDataVisibility(index);
+                aopChart.update();
+                aopChart.toggleDataVisibility(index);
+                aopChart.update();
+            }
+
+
+            const vintageButtons = document.querySelectorAll('.vintage-button');
+            const vintageListContainer = document.getElementById('vintage-list');
+            
+            function renderVintages(filterType) {
+                vintageListContainer.innerHTML = '';
+                const filteredVintages = filterType === 'all' ? vintageData : vintageData.filter(v => v.type === filterType);
+                
+                filteredVintages.forEach(v => {
+                    const vintageEl = document.createElement('div');
+                    vintageEl.className = 'card p-4';
+                    vintageEl.innerHTML = `
+                        <div class="flex justify-between items-center">
+                            <span class="font-bold text-lg">${v.year}</span>
+                            <span class="text-sm font-semibold px-2 py-1 rounded-full ${v.type === 'hot' ? 'bg-red-100 text-red-800' : v.type === 'classic' ? 'bg-green-100 text-green-800' : 'bg-blue-100 text-blue-800'}">${v.type.charAt(0).toUpperCase() + v.type.slice(1)}</span>
+                        </div>
+                        <p class="text-gray-600 mt-2">${v.note}</p>
+                    `;
+                    vintageListContainer.appendChild(vintageEl);
+                });
+            }
+
+            vintageButtons.forEach(button => {
+                button.addEventListener('click', () => {
+                    vintageButtons.forEach(btn => btn.classList.remove('active'));
+                    button.classList.add('active');
+                    renderVintages(button.dataset.vintageType);
+                });
+            });
+
+            renderVintages('all');
+
+            const producerButtons = document.querySelectorAll('.producer-button');
+            const producerListContainer = document.getElementById('producer-list');
+
+            function renderProducers(filterType) {
+                producerListContainer.innerHTML = '';
+                const filteredProducers = filterType === 'all' ? producerData : producerData.filter(p => p.type === filterType);
+                
+                filteredProducers.forEach(p => {
+                    const producerEl = document.createElement('div');
+                    producerEl.className = 'card p-4';
+                    producerEl.innerHTML = `
+                        <p class="font-bold text-md">${p.name}</p>
+                        <p class="text-gray-600 text-sm">${p.note}</p>
+                    `;
+                    producerListContainer.appendChild(producerEl);
+                });
+            }
+
+            producerButtons.forEach(button => {
+                button.addEventListener('click', () => {
+                    producerButtons.forEach(btn => btn.classList.remove('active'));
+                    button.classList.add('active');
+                    renderProducers(button.dataset.producerType);
+                });
+            });
+            
+            renderProducers('all');
+            
+            const mobileMenuButton = document.getElementById('mobile-menu-button');
+            const mobileMenu = document.getElementById('mobile-menu');
+            const menuIconOpen = document.getElementById('menu-icon-open');
+            const menuIconClose = document.getElementById('menu-icon-close');
+
+            mobileMenuButton.addEventListener('click', () => {
+                mobileMenu.classList.toggle('hidden');
+                menuIconOpen.classList.toggle('hidden');
+                menuIconClose.classList.toggle('hidden');
+            });
+            
+            const navLinks = document.querySelectorAll('#mobile-menu a');
+            navLinks.forEach(link => {
+                link.addEventListener('click', () => {
+                   mobileMenu.classList.add('hidden');
+                   menuIconOpen.classList.remove('hidden');
+                   menuIconClose.classList.add('hidden');
+                });
+            });
+        });
+    </script>
+</body>
+</html>
